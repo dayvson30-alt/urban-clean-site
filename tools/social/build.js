@@ -1,5 +1,5 @@
-// node tools/social/build.js  -> escreve assets/social/queue.json e tools/social/render.devbrowser.js
-// Depois: dev-browser --headless < tools/social/render.devbrowser.js  (gera os JPGs no temp do dev-browser)
+// node tools/social/build.js  -> escreve assets/social/queue.json e tools/social/cards/*.html
+// Depois: bash tools/social/render.sh [slug ...]  (Chrome headless -> assets/social/<slug>.jpg)
 const fs = require('fs');
 const path = require('path');
 const { posts, ads, CTA, TAGS, WA } = require('./posts');
@@ -41,7 +41,24 @@ li span{color:#ff7a45;font-weight:900}
 footer{width:820px;border-top:2px solid rgba(169,195,214,.3);padding:34px 0 46px}
 footer b{font-family:"Segoe UI Black","Segoe UI",sans-serif;font-size:44px;display:block}
 footer small{font-size:29px;color:#a9c3d6}
-</style></head><body><main>${top}${mid}</main><footer><b>@urbancleanfl</b><small>${tag}</small></footer></body></html>`;
+/* layout com foto (p.photo): foto em cima, painel marinho embaixo */
+.ph .photo{width:100%;height:600px;flex:none;background:center/cover no-repeat;position:relative}
+.ph .photo:after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,transparent,#0b3a55)}
+.ph main{padding:0 90px;gap:22px}
+.ph .pill{font-size:27px;padding:8px 22px}
+.ph h1{font-size:70px}
+.ph .accent{font-size:78px}
+.ph p{font-size:34px}
+.ph ul{gap:16px}
+.ph li{font-size:37px}
+.ph .rows{gap:6px}
+.ph .row{font-size:40px;padding:8px 10px}
+.ph .row b{font-size:54px}
+.ph .note{font-size:28px}
+.ph footer{padding:26px 0 38px}
+.ph footer b{font-size:38px}
+.ph footer small{font-size:26px}
+</style></head><body${p.photo ? ' class="ph"' : ''}>${p.photo ? `<div class="photo" style="background-image:url('../photos/${p.photo}')"></div>` : ''}<main>${top}${mid}</main><footer><b>@urbancleanfl</b><small>${tag}</small></footer></body></html>`;
 }
 
 function caption(p, i) {
@@ -62,17 +79,11 @@ queue.forEach((q, k) => { q.slot = k + 1; });
 fs.writeFileSync(path.join(ROOT, 'assets/social/queue.json'),
   JSON.stringify(queue.map(({ _file, ...q }) => ({ slot: q.slot, ...q })), null, 2) + '\n');
 
-const toRender = posts.concat(ads).filter(p => p.type !== 'photo').map(p => ({ name: `${p.slug}.jpg`, html: card(p) }));
-fs.writeFileSync(path.join(__dirname, 'render.devbrowser.js'),
-`const cards = ${JSON.stringify(toRender)};
-const page = await browser.getPage("social-render");
-await page.setViewportSize({ width: 1080, height: 1350 });
-for (const c of cards) {
-  await page.setContent(c.html);
-  const buf = await page.screenshot({ type: "jpeg", quality: 92 });
-  console.log(await saveScreenshot(buf, c.name));
-}
-`);
+// cards/*.html (fotos em ../photos) -> bash tools/social/render.sh grava assets/social/*.jpg
+const CARDS = path.join(__dirname, 'cards');
+fs.rmSync(CARDS, { recursive: true, force: true });
+fs.mkdirSync(CARDS);
+for (const p of posts.concat(ads).filter(p => p.type !== 'photo')) fs.writeFileSync(path.join(CARDS, `${p.slug}.html`), card(p));
 
 // Calendario para conferencia
 const d0 = Date.parse(START);
